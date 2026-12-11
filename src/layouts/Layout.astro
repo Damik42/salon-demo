@@ -1,0 +1,154 @@
+---
+// src/layouts/Layout.astro — общий каркас всех страниц:
+// CSP, SEO-теги, Open Graph, шапка, подвал, нижняя панель «Позвонить / WhatsApp / Записаться» на телефоне.
+import '../styles/global.css';
+import { getImage } from 'astro:assets';
+import settings from '../data/settings.json';
+import home from '../data/home.json';
+import { getUpload } from '../lib/images';
+import { telHref, waHref } from '../lib/format';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = settings.description } = Astro.props;
+
+// Шаг 1. Строгий CSP для страниц сайта (почему он в meta, а не в netlify.toml — см. комментарий в netlify.toml).
+//  - скрипты: только наш домен + Cloudflare Turnstile (грузится, когда посетитель начал заполнять форму);
+//  - iframe: карта Google (по клику) и окно проверки Turnstile;
+//  - стили: только файлы с нашего домена, без 'unsafe-inline'.
+// В режиме npm run dev meta не ставим: Vite вставляет стили inline, и строгий CSP их бы заблокировал.
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  'frame-src https://www.google.com https://challenges.cloudflare.com',
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+// Шаг 2. Заголовок вкладки: "Страница — Название" или "Название — слоган" на главной.
+const fullTitle = title ? `${title} — ${settings.name}` : `${settings.name} — ${settings.tagline}`;
+
+// Шаг 3. Канонический URL и картинка для соцсетей (OG 1200×630, JPEG — его понимают все мессенджеры).
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const heroSrc = getUpload(home.hero_image);
+const og = heroSrc
+  ? await getImage({ src: heroSrc, width: 1200, height: 630, fit: 'cover', format: 'jpg' })
+  : null;
+const ogUrl = og ? new URL(og.src, Astro.site).href : undefined;
+
+const nav = [
+  { href: '/prices/', label: 'Услуги и цены' },
+  { href: '/masters/', label: 'Мастера' },
+  { href: '/gallery/', label: 'Работы' },
+  { href: '/#reviews', label: 'Отзывы' },
+  { href: '/#contacts', label: 'Контакты' },
+];
+
+// Шаг 4. Микроразметка Schema.org — помогает Google понять, что это салон красоты, где он и когда открыт.
+// Отзывы и рейтинг сюда НЕ добавляем: Google не показывает звёзды за отзывы, размещённые самим бизнесом,
+// а демо-отзывы в разметке выглядели бы как подделка.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BeautySalon',
+  name: settings.name,
+  url: Astro.site?.href,
+  telephone: settings.phone,
+  address: { '@type': 'PostalAddress', streetAddress: settings.address, addressLocality: settings.city, addressCountry: 'KZ' },
+  geo: { '@type': 'GeoCoordinates', latitude: settings.lat, longitude: settings.lng },
+  priceRange: '₸₸',
+  image: ogUrl,
+};
+---
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#8a3a5c" />
+
+    <!-- Open Graph: превью ссылки в WhatsApp, Telegram, Instagram -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:site_name" content={settings.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogUrl && <meta property="og:image" content={ogUrl} />}
+    {ogUrl && <meta property="og:image:width" content="1200" />}
+    {ogUrl && <meta property="og:image:height" content="630" />}
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- JSON-LD — это данные (type="application/ld+json"), а не исполняемый скрипт, поэтому CSP его не блокирует.
+         set:html безопасен: JSON.stringify экранирует строки, а "<" заменяем, чтобы из данных нельзя было закрыть тег. -->
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+
+    <!-- Перенаправляет ссылки-приглашения Netlify Identity (#invite_token=...) в /admin/ -->
+    <script src="/scripts/identity-redirect.js" defer></script>
+  </head>
+  <body class="bg-brand-50 text-ink font-sans antialiased pb-16 md:pb-0">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:px-3 focus:py-2">К содержимому</a>
+
+    <header class="sticky top-0 z-40 border-b border-brand-100 bg-brand-50/95 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <a href="/" class="font-display text-xl font-bold text-brand-700">{settings.name}</a>
+        <!-- Меню на ПК; на телефоне — через <details>, работает без JavaScript -->
+        <nav aria-label="Основное меню" class="hidden lg:block">
+          <ul class="flex gap-6 text-sm font-medium">
+            {nav.map((l) => <li><a class="hover:text-brand-600" href={l.href}>{l.label}</a></li>)}
+          </ul>
+        </nav>
+        <a href="/#booking" class="hidden rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 lg:inline-block">Записаться</a>
+        <details class="relative lg:hidden">
+          <summary class="cursor-pointer list-none rounded-md border border-brand-200 px-3 py-2 text-sm" aria-label="Открыть меню">☰ Меню</summary>
+          <ul class="absolute right-0 mt-2 w-56 rounded-lg border border-brand-100 bg-white p-2 shadow-lg">
+            {nav.map((l) => <li><a class="block rounded px-3 py-2.5 hover:bg-brand-50" href={l.href}>{l.label}</a></li>)}
+            <li><a class="mt-1 block rounded bg-brand-600 px-3 py-2.5 font-semibold text-white" href="/#booking">Записаться онлайн</a></li>
+          </ul>
+        </details>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="mt-16 border-t border-brand-100 bg-white">
+      <div class="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm sm:grid-cols-3">
+        <div>
+          <p class="font-display text-lg font-bold text-brand-700">{settings.name}</p>
+          <p class="mt-1 text-ink/70">{settings.city}, {settings.address}</p>
+        </div>
+        <div>
+          {settings.hours.map((h) => <p><span class="font-medium">{h.days}:</span> {h.time}</p>)}
+        </div>
+        <div class="space-y-1">
+          <p><a class="hover:text-brand-600" href={telHref(settings.phone)}>{settings.phone}</a></p>
+          <p><a class="hover:text-brand-600" href={waHref(settings.whatsapp)} target="_blank" rel="noopener noreferrer">WhatsApp</a></p>
+          {settings.instagram && <p><a class="hover:text-brand-600" href={`https://instagram.com/${encodeURIComponent(settings.instagram)}`} target="_blank" rel="noopener noreferrer">Instagram</a></p>}
+          <p><a class="text-ink/70 hover:text-brand-600" href="/privacy/">Политика конфиденциальности</a></p>
+        </div>
+      </div>
+      <p class="pb-6 text-center text-xs text-ink/60">© {new Date().getFullYear()} {settings.name}. Демо-сайт для портфолио.</p>
+    </footer>
+
+    <!-- Нижняя панель на телефоне: главные действия всегда под пальцем -->
+    <div class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-brand-100 bg-white text-center text-sm font-semibold md:hidden">
+      <a class="py-3" href={telHref(settings.phone)}>📞 Позвонить</a>
+      <a class="py-3" href={waHref(settings.whatsapp)} target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>
+      <a class="bg-brand-600 py-3 text-white" href="/#booking">Записаться</a>
+    </div>
+  </body>
+</html>

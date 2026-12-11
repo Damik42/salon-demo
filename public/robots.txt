@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /admin/
+Sitemap: https://salon-demo.netlify.app/sitemap-index.xml

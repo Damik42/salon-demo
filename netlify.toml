@@ -1,0 +1,61 @@
+# netlify.toml — сборка, функции и заголовки безопасности для Netlify.
+# Основа — netlify.toml v2 демо кафе (после security-ревью) + одно изменение по CSP, см. ниже.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Функции собирает esbuild: он встраивает src/data/*.json (прайс, мастера, часы записи) прямо в бандл
+# функции appointment. Проверено бандлером Netlify (zip-it-and-ship-it): JSON встраивается и без этой строки,
+# она оставлена явно — чтобы смена бандлера по умолчанию у Netlify не сломала функцию молча.
+[functions]
+  node_bundler = "esbuild"
+
+# HTTPS: Netlify выпускает бесплатный сертификат Let's Encrypt и сам редиректит http → https.
+# Включается в Domain management → HTTPS (по умолчанию включено).
+
+# ---------- Заголовки безопасности для всего сайта ----------
+# ПОЧЕМУ ЗДЕСЬ НЕТ Content-Security-Policy.
+# Адрес /admin/ подходит и под "/*", и под "/admin/*". Документация Netlify не обещает, что более точное
+# правило заменит общее; если заголовки сложатся, браузер применит ОБЕ политики, строгая заблокирует
+# Decap — и /admin/ станет белой страницей (это предупреждение было ещё в netlify.toml кафе v2).
+# Поэтому:
+#   - строгий CSP для страниц сайта стоит в <meta http-equiv="Content-Security-Policy"> в src/layouts/Layout.astro
+#     (только в production-сборке; в npm run dev он сломал бы стили Vite);
+#   - заголовок CSP задаём только для /admin/* (ниже) — пересечения нет.
+# frame-ancestors в meta не работает, его заменяет X-Frame-Options = DENY ниже.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    # HSTS. includeSubDomains — ТОЛЬКО если у домена клиента нет поддоменов на голом http
+    # (старая почта, панель роутера, сайт на конструкторе). Иначе браузеры перестанут их открывать на год.
+    # Перед подключением домена клиента проверьте поддомены; если сомневаетесь — уберите includeSubDomains.
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# ---------- Панель /admin/ — свой CSP ----------
+# Decap CMS — большое React-приложение: ему нужны unpkg (точные версии с SRI),
+# inline-стили (emotion) и 'unsafe-eval'. Ослабление касается только /admin/ (закрыта логином, noindex).
+# ПРОВЕРКА ПОСЛЕ ДЕПЛОЯ (PowerShell 7): curl.exe -sI https://<сайт>/admin/ | Select-String -Pattern "content-security"
+#   — должна быть ровно одна строка, с unpkg.
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    # form-action 'self' — ни одна форма панели не может отправить данные на чужой адрес (в строгой политике страниц он есть, здесь его не было).
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval' https://unpkg.com/decap-cms@3.19.0/ https://unpkg.com/netlify-identity-widget@1.9.2/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://unpkg.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Robots-Tag = "noindex"
+    Cache-Control = "no-cache"
+
+# Хешированные файлы сборки можно кешировать навсегда — это ускоряет повторные визиты.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

@@ -1,0 +1,128 @@
+---
+// src/pages/index.astro — главная: первый экран, о салоне, популярные услуги, мастера, работы, отзывы, запись, контакты.
+import { Picture } from 'astro:assets';
+import Layout from '../layouts/Layout.astro';
+import ServiceList from '../components/ServiceList.astro';
+import MasterCard from '../components/MasterCard.astro';
+import GalleryGrid from '../components/GalleryGrid.astro';
+import ReviewCard from '../components/ReviewCard.astro';
+import AppointmentForm from '../components/AppointmentForm.astro';
+import MapBlock from '../components/MapBlock.astro';
+import settings from '../data/settings.json';
+import home from '../data/home.json';
+import prices from '../data/prices.json';
+import mastersData from '../data/masters.json';
+import gallery from '../data/gallery.json';
+import reviews from '../data/reviews.json';
+import { getUpload } from '../lib/images';
+import { telHref, waHref } from '../lib/format';
+
+const hero = getUpload(home.hero_image);
+const about = getUpload(home.about_image);
+
+// Популярные услуги: отмеченные в CMS галочкой «На главной» и доступные для записи.
+const featured = prices.categories
+  .flatMap((c) => c.items)
+  .filter((i) => i.featured && i.available !== false)
+  .slice(0, 6);
+const masters = mastersData.masters.filter((m) => m.active !== false).slice(0, 4);
+const reviewItems = reviews.items.slice(0, 3);
+---
+<Layout>
+  <!-- Первый экран. Картинка грузится сразу (fetchpriority high) — это LCP-элемент. -->
+  <section class="relative isolate overflow-hidden">
+    {hero && (
+      <Picture src={hero} alt="" widths={[640, 1024, 1600]} sizes="100vw" formats={['avif', 'webp']}
+        class="absolute inset-0 -z-10 h-full w-full object-cover" loading="eager" fetchpriority="high" />
+    )}
+    <div class="absolute inset-0 -z-10 bg-ink/55"></div>
+    <div class="mx-auto max-w-6xl px-4 py-24 text-white sm:py-32">
+      <p class="text-sm uppercase tracking-widest text-brand-100">{settings.city} · салон красоты</p>
+      <h1 class="mt-2 max-w-2xl font-display text-4xl leading-tight font-bold sm:text-5xl">{home.hero_title}</h1>
+      <p class="mt-4 max-w-xl text-lg text-white/90">{home.hero_text}</p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="#booking" class="rounded-full bg-brand-600 px-6 py-3 font-semibold hover:bg-brand-700">Записаться онлайн</a>
+        <a href="/prices/" class="rounded-full bg-white/15 px-6 py-3 font-semibold ring-1 ring-white/40 hover:bg-white/25">Услуги и цены</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto grid max-w-6xl items-center gap-8 px-4 py-16 md:grid-cols-2">
+    <div>
+      <h2 class="font-display text-3xl font-bold text-brand-700">{home.about_title}</h2>
+      <p class="mt-4 leading-relaxed text-ink/80">{home.about_text}</p>
+      <ul class="mt-6 grid grid-cols-2 gap-3 text-sm">
+        {home.features.map((f) => <li class="rounded-lg bg-white px-3 py-2 ring-1 ring-brand-100">✓ {f}</li>)}
+      </ul>
+    </div>
+    {about && (
+      <Picture src={about} alt={`Зал салона ${settings.name}`} widths={[480, 960]} sizes="(min-width: 768px) 50vw, 100vw"
+        formats={['avif', 'webp']} class="aspect-[4/3] w-full rounded-2xl object-cover" />
+    )}
+  </section>
+
+  {featured.length > 0 && (
+    <section class="mx-auto max-w-6xl px-4 py-8">
+      <div class="flex items-end justify-between gap-4">
+        <h2 class="font-display text-3xl font-bold text-brand-700">Популярные услуги</h2>
+        <a href="/prices/" class="text-sm font-semibold text-brand-700 hover:underline">Весь прайс →</a>
+      </div>
+      <div class="mt-6"><ServiceList items={featured} /></div>
+    </section>
+  )}
+
+  {masters.length > 0 && (
+    <section class="mx-auto max-w-6xl px-4 py-12">
+      <div class="flex items-end justify-between gap-4">
+        <h2 class="font-display text-3xl font-bold text-brand-700">Мастера</h2>
+        <a href="/masters/" class="text-sm font-semibold text-brand-700 hover:underline">Подробнее →</a>
+      </div>
+      <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {masters.map((m) => <MasterCard master={m} />)}
+      </div>
+    </section>
+  )}
+
+  {gallery.items.length > 0 && (
+    <section class="mx-auto max-w-6xl px-4 py-8">
+      <div class="flex items-end justify-between gap-4">
+        <h2 class="font-display text-3xl font-bold text-brand-700">Наши работы</h2>
+        <a href="/gallery/" class="text-sm font-semibold text-brand-700 hover:underline">Вся галерея →</a>
+      </div>
+      <div class="mt-6"><GalleryGrid items={gallery.items} limit={4} /></div>
+    </section>
+  )}
+
+  {reviewItems.length > 0 && (
+    <section id="reviews" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
+      <h2 class="font-display text-3xl font-bold text-brand-700">Отзывы</h2>
+      {reviews.demo && (
+        <p class="mt-2 inline-block rounded-md bg-brand-100 px-3 py-1 text-sm text-brand-700">
+          Демо: здесь будут настоящие отзывы клиентов салона.
+        </p>
+      )}
+      <div class="mt-6 grid gap-5 md:grid-cols-3">
+        {reviewItems.map((r) => <ReviewCard review={r} />)}
+      </div>
+    </section>
+  )}
+
+  <section id="booking" class="mx-auto max-w-3xl scroll-mt-20 px-4 py-16">
+    <h2 class="font-display text-3xl font-bold text-brand-700">Онлайн-запись</h2>
+    <p class="mt-2 text-ink/70">Выберите услугу и удобное время — администратор перезвонит и подтвердит запись. Удобнее написать? <a class="font-medium text-brand-700 underline" href={waHref(settings.whatsapp)} target="_blank" rel="noopener noreferrer">WhatsApp</a></p>
+    <div class="mt-6"><AppointmentForm /></div>
+  </section>
+
+  <section id="contacts" class="mx-auto grid max-w-6xl scroll-mt-20 gap-8 px-4 py-8 md:grid-cols-[1fr_1.5fr]">
+    <div>
+      <h2 class="font-display text-3xl font-bold text-brand-700">Контакты</h2>
+      <dl class="mt-6 space-y-4">
+        <div><dt class="text-sm text-ink/70">Адрес</dt><dd class="font-medium">{settings.city}, {settings.address}</dd></div>
+        <div><dt class="text-sm text-ink/70">Телефон</dt><dd><a class="font-medium text-brand-700 hover:underline" href={telHref(settings.phone)}>{settings.phone}</a></dd></div>
+        <div><dt class="text-sm text-ink/70">WhatsApp</dt><dd><a class="font-medium text-brand-700 hover:underline" href={waHref(settings.whatsapp)} target="_blank" rel="noopener noreferrer">Написать в WhatsApp</a></dd></div>
+        <div><dt class="text-sm text-ink/70">Часы работы</dt><dd>{settings.hours.map((h) => <p>{h.days}: {h.time}</p>)}</dd></div>
+      </dl>
+    </div>
+    <MapBlock />
+  </section>
+</Layout>

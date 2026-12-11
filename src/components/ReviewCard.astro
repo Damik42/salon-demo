@@ -1,0 +1,19 @@
+---
+// src/components/ReviewCard.astro — карточка отзыва. Текст выводится как текст (Astro экранирует), не как HTML.
+interface Props {
+  review: { author: string; service?: string; text: string; rating?: number };
+}
+const { review } = Astro.props;
+// Оценка 1–5; всё, что вне диапазона, приводим к границам (данные приходят из CMS).
+const rating = Math.min(5, Math.max(1, Math.round(Number(review.rating) || 5)));
+---
+<figure class="flex h-full flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-brand-100">
+  <p class="text-brand-600" aria-label={`Оценка ${rating} из 5`}>
+    <span aria-hidden="true">{'★'.repeat(rating)}{'☆'.repeat(5 - rating)}</span>
+  </p>
+  <blockquote class="mt-3 flex-1 text-ink/85">«{review.text}»</blockquote>
+  <figcaption class="mt-4 text-sm">
+    <span class="font-semibold">{review.author}</span>
+    {review.service && <span class="text-ink/60"> · {review.service}</span>}
+  </figcaption>
+</figure>

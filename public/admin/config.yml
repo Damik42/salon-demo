@@ -1,0 +1,183 @@
+# public/admin/config.yml — что клиент может редактировать в /admin/.
+# Каждое сохранение = коммит в GitHub → Netlify сам пересобирает сайт (≈1 минута).
+
+backend:
+  name: git-gateway        # вход через Netlify Identity, GitHub-аккаунт клиенту не нужен
+  branch: main
+
+# ВАЖНО ПРО БЕЗОПАСНОСТЬ: Git Gateway даёт вошедшему в /admin/ запись во ВЕСЬ репозиторий,
+# а не только в поля ниже. Кто узнал пароль клиента — может поменять код функции записи и netlify.toml.
+# Защита — правки через pull request + ваше одобрение для кода и контактов
+# (ruleset на main + .github/CODEOWNERS + отдельный GitHub-аккаунт для Git Gateway, см. README, раздел 6).
+# Клиент видит в /admin/ вкладку «Workflow»: Черновик → Готово → Опубликовать.
+# Без ruleset эта строка ничего не защищает, но и ничего не ломает — включена по умолчанию.
+publish_mode: editorial_workflow
+
+# Локальное редактирование без входа: в одном терминале `npm run cms`, в другом `npm run dev`,
+# затем http://localhost:4321/admin/. На боевом сайте эта опция игнорируется.
+local_backend: true
+
+locale: ru
+
+# Картинки кладём в src/assets/uploads — оттуда Astro делает WebP/AVIF нужных размеров.
+media_folder: src/assets/uploads
+public_folder: /src/assets/uploads
+
+collections:
+  - name: content
+    label: Содержимое сайта
+    files:
+      # ---------- Прайс ----------
+      - name: prices
+        label: Услуги и цены
+        file: src/data/prices.json
+        fields:
+          - name: categories
+            label: Категории
+            label_singular: категорию
+            widget: list
+            summary: "{{fields.title}}"
+            fields:
+              - { name: title, label: Название категории, widget: string }
+              - name: items
+                label: Услуги
+                label_singular: услугу
+                widget: list
+                summary: "{{fields.name}} — {{fields.price}} ₸"
+                fields:
+                  # Название услуги — это ещё и её «ключ» для формы записи: сервер принимает только
+                  # услуги, которые есть в этом списке. Переименовали — старые ссылки «Записаться» на неё перестанут работать.
+                  - { name: name, label: Название, widget: string, pattern: ['^.{2,100}$', 'От 2 до 100 символов'] }
+                  - { name: description, label: Описание, widget: string, required: false }
+                  - { name: duration, label: Длительность (мин), widget: number, value_type: int, min: 5, max: 600, step: 5 }
+                  - { name: price, label: Цена (₸), widget: number, value_type: int, min: 0, max: 1000000 }
+                  - { name: price_from, label: Цена «от», widget: boolean, default: false }
+                  - { name: featured, label: Показывать на главной, widget: boolean, default: false }
+                  - { name: available, label: Доступна для записи, widget: boolean, default: true }
+
+      # ---------- Мастера ----------
+      - name: masters
+        label: Мастера
+        file: src/data/masters.json
+        fields:
+          - name: masters
+            label: Мастера
+            label_singular: мастера
+            widget: list
+            summary: "{{fields.name}} — {{fields.role}}"
+            fields:
+              - { name: name, label: Имя, widget: string, pattern: ['^.{2,60}$', 'От 2 до 60 символов'] }
+              - { name: role, label: Специализация, widget: string }
+              - { name: experience, label: Стаж, widget: string, required: false, hint: 'Например: 5 лет' }
+              - { name: about, label: О мастере, widget: text, required: false }
+              # Фото: только JPG/PNG/WebP/AVIF (их понимает src/lib/images.ts; SVG и HEIC на сайт не попадут), до 8 МБ.
+              - { name: photo, label: Фото (вертикальное, от 800 px; JPG/PNG/WebP, до 8 МБ), widget: image, required: false, choose_url: false, media_library: { config: { max_file_size: 8000000 } } }
+              - { name: active, label: Принимает записи, widget: boolean, default: true }
+              # Рабочие дни мастера. Пусто = работает во все дни салона. Сервер не примет запись к мастеру в его выходной.
+              - name: work_days
+                label: Рабочие дни
+                widget: select
+                multiple: true
+                required: false
+                options:
+                  - { label: Пн, value: 1 }
+                  - { label: Вт, value: 2 }
+                  - { label: Ср, value: 3 }
+                  - { label: Чт, value: 4 }
+                  - { label: Пт, value: 5 }
+                  - { label: Сб, value: 6 }
+                  - { label: Вс, value: 7 }
+
+      # ---------- Галерея работ ----------
+      - name: gallery
+        label: Галерея работ
+        file: src/data/gallery.json
+        fields:
+          - name: items
+            label: Работы
+            label_singular: работу
+            widget: list
+            summary: "{{fields.caption}}"
+            fields:
+              - { name: image, label: Фото (квадратное, от 1000 px; JPG/PNG/WebP, до 8 МБ), widget: image, choose_url: false, media_library: { config: { max_file_size: 8000000 } } }
+              - { name: caption, label: Подпись, widget: string }
+              - { name: category, label: Категория, widget: select, options: ['Ногти', 'Волосы', 'Брови и ресницы', 'Другое'] }
+
+      # ---------- Отзывы ----------
+      - name: reviews
+        label: Отзывы
+        file: src/data/reviews.json
+        fields:
+          - { name: demo, label: Показывать пометку «пример», widget: boolean, default: false, hint: 'Снимите галочку, когда добавите настоящие отзывы' }
+          - name: items
+            label: Отзывы
+            label_singular: отзыв
+            widget: list
+            summary: "{{fields.author}}: {{fields.service}}"
+            fields:
+              - { name: author, label: Имя клиента, widget: string, hint: 'Только с согласия клиента. Можно «Анна К.»' }
+              - { name: service, label: Услуга, widget: string, required: false }
+              - { name: text, label: Текст отзыва, widget: text, pattern: ['^[\s\S]{10,600}$', 'От 10 до 600 символов'] }
+              - { name: rating, label: Оценка (1–5), widget: number, value_type: int, min: 1, max: 5, default: 5 }
+
+      # ---------- Главная ----------
+      - name: home
+        label: Главная страница
+        file: src/data/home.json
+        fields:
+          - { name: hero_title, label: Заголовок первого экрана, widget: string }
+          - { name: hero_text, label: Подзаголовок, widget: text }
+          - { name: hero_image, label: Фото первого экрана (от 1600 px по ширине; JPG/PNG/WebP, до 8 МБ), widget: image, choose_url: false, media_library: { config: { max_file_size: 8000000 } } }
+          - { name: about_title, label: Заголовок «О салоне», widget: string }
+          - { name: about_text, label: Текст «О салоне», widget: text }
+          - { name: about_image, label: Фото «О салоне» (JPG/PNG/WebP, до 8 МБ), widget: image, required: false, choose_url: false, media_library: { config: { max_file_size: 8000000 } } }
+          - { name: features, label: Преимущества, widget: list, field: { name: feature, label: Пункт, widget: string } }
+
+      # ---------- Контакты и запись ----------
+      - name: settings
+        label: Контакты, часы работы, запись
+        file: src/data/settings.json
+        fields:
+          - { name: name, label: Название салона, widget: string }
+          - { name: tagline, label: Слоган, widget: string }
+          - { name: description, label: Описание для Google (до 160 символов), widget: text, pattern: ['^[\s\S]{50,160}$', 'От 50 до 160 символов'] }
+          - { name: phone, label: Телефон, widget: string, pattern: ['^\+7[\d\s]{10,14}$', 'Формат: +7 700 000 00 00'] }
+          - { name: whatsapp, label: WhatsApp (только цифры), widget: string, pattern: ['^7\d{10}$', 'Формат: 77000000000'] }
+          - { name: instagram, label: Instagram (логин без @), widget: string, required: false, pattern: ['^[A-Za-z0-9._]{1,30}$', 'Только латиница, цифры, точка и _'] }
+          - { name: email, label: E-mail, widget: string, required: false }
+          - { name: city, label: Город, widget: string }
+          - { name: address, label: Адрес, widget: string }
+          - { name: lat, label: Широта (из 2ГИС), widget: number, value_type: float }
+          - { name: lng, label: Долгота (из 2ГИС), widget: number, value_type: float }
+          - { name: link_2gis, label: Ссылка на карточку в 2ГИС, widget: string, pattern: ['^https://2gis\.kz/', 'Ссылка должна начинаться с https://2gis.kz/'] }
+          - name: hours
+            label: Часы работы (для показа на сайте)
+            widget: list
+            summary: "{{fields.days}}: {{fields.time}}"
+            fields:
+              - { name: days, label: Дни, widget: string }
+              - { name: time, label: Время, widget: string }
+          # Поля записи читают и форма, и сервер: менять время записи в коде не нужно.
+          # Значения по умолчанию — для всех дней; ниже можно задать особые дни недели, выходные и праздники.
+          - { name: booking_open, label: Запись с (ЧЧ:ММ), widget: string, pattern: ['^([01]\d|2[0-3]):(00|15|30|45)$', 'Формат 09:00, шаг 15 минут'] }
+          - { name: booking_last, label: Последняя запись в (ЧЧ:ММ), widget: string, pattern: ['^([01]\d|2[0-3]):(00|15|30|45)$', 'Формат 20:00, шаг 15 минут'] }
+          - { name: booking_close, label: Салон закрывается в (ЧЧ:ММ), widget: string, required: false, pattern: ['^([01]\d|2[0-3]):[0-5]\d$', 'Формат 21:00'], hint: 'Услуга должна закончиться до этого времени. Пусто — не проверять.' }
+          - name: booking_weekdays
+            label: Особые дни недели
+            label_singular: день
+            widget: list
+            required: false
+            summary: "{{fields.weekday}}: {{fields.open}}–{{fields.last}}"
+            hint: 'Например, воскресенье с 10:00 до 18:00 или выходной в понедельник. Остальные дни — по общим часам выше.'
+            fields:
+              - { name: weekday, label: День, widget: select, options: [{ label: Пн, value: 1 }, { label: Вт, value: 2 }, { label: Ср, value: 3 }, { label: Чт, value: 4 }, { label: Пт, value: 5 }, { label: Сб, value: 6 }, { label: Вс, value: 7 }] }
+              - { name: closed, label: Выходной, widget: boolean, default: false }
+              - { name: open, label: Запись с, widget: string, required: false, pattern: ['^([01]\d|2[0-3]):(00|15|30|45)$', 'Формат 10:00, шаг 15 минут'] }
+              - { name: last, label: Последняя запись в, widget: string, required: false, pattern: ['^([01]\d|2[0-3]):(00|15|30|45)$', 'Формат 18:00, шаг 15 минут'] }
+              - { name: close, label: Закрывается в, widget: string, required: false, pattern: ['^([01]\d|2[0-3]):[0-5]\d$', 'Формат 19:00'] }
+          - name: booking_closed_dates
+            label: Нерабочие даты (праздники)
+            widget: list
+            required: false
+            field: { name: date, label: Дата, widget: datetime, format: 'YYYY-MM-DD', date_format: 'DD.MM.YYYY', time_format: false, picker_utc: true }
+          - { name: booking_days_ahead, label: На сколько дней вперёд можно записаться, widget: number, value_type: int, min: 1, max: 90 }

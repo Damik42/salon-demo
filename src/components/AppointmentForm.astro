@@ -1,0 +1,312 @@
+---
+// src/components/AppointmentForm.astro — форма онлайн-записи на услугу.
+// Основа — BookingForm v2 из демо кафе (после security-ревью). Защита по слоям:
+//  1) honeypot-поле "company" и метка времени — отсекают примитивных ботов;
+//  2) Cloudflare Turnstile — отсекает скрипты, которые обходят 1). Скрипт Cloudflare грузится
+//     только когда посетитель начал заполнять форму: до этого на странице нет стороннего кода,
+//     PageSpeed не страдает;
+//  3) валидация в браузере (удобство) И на сервере (безопасность — браузеру не доверяем);
+//  4) лимит отправок по IP на стороне Netlify (см. netlify/functions/appointment.mjs);
+//  5) ответ сервера выводим через textContent — HTML из ответа никогда не исполняется.
+import settings from '../data/settings.json';
+import prices from '../data/prices.json';
+import mastersData from '../data/masters.json';
+import { telHref } from '../lib/format';
+import { schedule, serviceList, activeMasters, slotRange } from '../lib/booking-rules.mjs';
+
+// Шаг 1. Публичный ключ Turnstile (site key) — НЕ секрет, он виден в HTML. Секретный ключ живёт только в функции.
+// Локально без .env подставляем тестовый ключ Cloudflare «всегда проходит»; в сборке без ключа — ошибка,
+// чтобы на боевой сайт не уехала форма, которую сервер будет отклонять.
+const TEST_SITE_KEY = '1x00000000000000000000AA';
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || (import.meta.env.DEV ? TEST_SITE_KEY : '');
+if (!siteKey) {
+  throw new Error('[AppointmentForm] Не задан PUBLIC_TURNSTILE_SITE_KEY (локально: Copy-Item .env.example .env; на Netlify: Environment variables).');
+}
+if (import.meta.env.PROD && siteKey === TEST_SITE_KEY) {
+  // Локальная сборка с ключами из .env.example — это нормально. На Netlify такой ключ — ошибка настройки:
+  // сервер отклонит тестовый токен на боевом домене, и форма не будет работать.
+  console.warn('[AppointmentForm] Сборка с ТЕСТОВЫМ ключом Turnstile: годится только для localhost.');
+}
+
+// Шаг 2. Списки для выбора — из тех же данных и по тем же правилам, что проверяет сервер.
+const sched = schedule(settings);
+const services = serviceList(prices);
+const categories = [...new Set(services.map((s) => s.category))];
+const masters = activeMasters(mastersData);
+
+// Шаг 3. Слоты времени с шагом 15 минут от самого раннего открытия до самой поздней записи за неделю.
+// Выпадающий список вместо <input type="time">: на iOS/Android поле времени игнорирует шаг и часы работы.
+// Какие слоты доступны в выбранный день (выходные, часы дня, длительность услуги, дни мастера) —
+// решает скрипт ниже по тем же правилам, что и сервер (src/lib/booking-rules.mjs).
+const slots = slotRange(sched);
+
+// Шаг 3а. Правила для скрипта формы. Только то, что и так видно на сайте (часы, длительности, дни мастеров).
+// Astro экранирует значение атрибута, поэтому JSON из CMS не может «вырваться» в HTML.
+const rules = JSON.stringify({
+  sched,
+  services: services.map((s) => ({ name: s.name, duration: s.duration })),
+  masters: masters.map((m) => ({ name: m.name, days: m.days })),
+});
+
+// w-full min-w-0: длинное название услуги в <select> не растягивает форму шире экрана телефона.
+const field = 'w-full min-w-0 rounded-lg border border-brand-200 bg-white px-3 py-2.5 text-base';
+---
+<form id="appointment-form" class="grid grid-cols-1 gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-brand-100 sm:grid-cols-2 sm:p-6"
+  data-days-ahead={sched.daysAhead} data-rules={rules} novalidate>
+  <label class="grid min-w-0 gap-1 text-sm sm:col-span-2">
+    <span class="font-medium">Услуга *</span>
+    <select name="service" required class={field}>
+      <option value="">Выберите услугу</option>
+      {categories.map((c) => (
+        <optgroup label={c}>
+          {services.filter((s) => s.category === c).map((s) => <option value={s.name}>{s.name}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  </label>
+  <label class="grid min-w-0 gap-1 text-sm sm:col-span-2">
+    <span class="font-medium">Мастер</span>
+    <select name="master" class={field}>
+      <option value="">Любой свободный мастер</option>
+      {masters.map((m) => <option value={m.name}>{m.name} — {m.role}</option>)}
+    </select>
+  </label>
+  <label class="grid min-w-0 gap-1 text-sm">
+    <span class="font-medium">Дата *</span>
+    <input name="date" type="date" required class={field} />
+  </label>
+  <label class="grid min-w-0 gap-1 text-sm">
+    <span class="font-medium">Время *</span>
+    <select name="time" required class={field}>
+      <option value="">Выберите время</option>
+      {slots.map((t) => <option value={t}>{t}</option>)}
+    </select>
+    <span id="slot-hint" class="text-xs text-red-700" aria-live="polite"></span>
+  </label>
+  <label class="grid min-w-0 gap-1 text-sm">
+    <span class="font-medium">Имя *</span>
+    <input name="name" required minlength="2" maxlength="60" autocomplete="name" class={field} />
+  </label>
+  <label class="grid min-w-0 gap-1 text-sm">
+    <span class="font-medium">Телефон *</span>
+    <input name="phone" type="tel" required inputmode="tel" autocomplete="tel" maxlength="20"
+      placeholder="+7 7__ ___ __ __" pattern="^(\+7|8)[\s\-\(\)]*7(?:[\s\-\(\)]*\d){9}$" class={field} />
+  </label>
+  <label class="grid min-w-0 gap-1 text-sm sm:col-span-2">
+    <span class="font-medium">Комментарий</span>
+    <textarea name="comment" rows="3" maxlength="500" placeholder="Например: нужен дизайн на 2 ногтя"
+      aria-describedby="comment-hint" class={field}></textarea>
+    <!-- Сведения о здоровье — особая категория персональных данных. Через форму и Telegram их не собираем. -->
+    <span id="comment-hint" class="text-xs text-ink/60">Об аллергии и противопоказаниях скажите мастеру лично — в форму их писать не нужно.</span>
+  </label>
+
+  <!-- Honeypot: спрятан от людей и скринридеров, но виден ботам в HTML -->
+  <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+    <label>Компания <input name="company" type="text" tabindex="-1" autocomplete="off" /></label>
+  </div>
+  <input type="hidden" name="ts" value="" />
+
+  <label class="flex items-start gap-2 text-sm sm:col-span-2">
+    <input name="consent" type="checkbox" required class="mt-1 size-4" />
+    <span>Согласен(на) на обработку персональных данных согласно <a class="underline" href="/privacy/">политике конфиденциальности</a> *</span>
+  </label>
+
+  <!-- Сюда Turnstile вставит проверку. В режиме interaction-only большинство людей её даже не увидит. -->
+  <div id="turnstile-slot" class="sm:col-span-2" data-sitekey={siteKey}></div>
+
+  <div class="flex flex-wrap items-center gap-4 sm:col-span-2">
+    <button type="submit" class="rounded-full bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
+      Записаться
+    </button>
+    <!-- role="status" — скринридер озвучит результат отправки -->
+    <p id="appointment-status" role="status" class="text-sm"></p>
+  </div>
+  <noscript>
+    <p class="text-sm sm:col-span-2">Для онлайн-записи включите JavaScript или позвоните: <a class="underline" href={telHref(settings.phone)}>{settings.phone}</a></p>
+  </noscript>
+</form>
+
+<script>
+  // Клиентская логика формы. Astro собирает её в отдельный .js (не inline) — совместимо со строгим CSP.
+  import { slotStates, checkSlot, weekdayOf } from '../lib/booking-rules.mjs';
+
+  // Минимальное описание API Turnstile, которое нам нужно.
+  type Turnstile = {
+    render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+    reset: (id?: string) => void;
+  };
+  const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  const RESUBMIT_LOCK_MS = 30_000; // после успешной записи кнопка заблокирована 30 с — защита от дублей
+
+  const form = document.getElementById('appointment-form') as HTMLFormElement | null;
+  const statusEl = document.getElementById('appointment-status');
+  const slot = document.getElementById('turnstile-slot') as HTMLElement | null;
+
+  if (form && statusEl && slot) {
+    const el = <T extends Element>(name: string) => form.elements.namedItem(name) as unknown as T;
+    const tsInput = el<HTMLInputElement>('ts');
+    const dateInput = el<HTMLInputElement>('date');
+    const timeSelect = el<HTMLSelectElement>('time');
+    const serviceSelect = el<HTMLSelectElement>('service');
+    const masterSelect = el<HTMLSelectElement>('master');
+    const button = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    // Шаг 1. Метка времени загрузки — сервер проверит, что прошло ≥ 3 секунд.
+    tsInput.value = String(Date.now());
+
+    // Шаг 2. Предвыбор услуги/мастера из ссылки «Записаться» (/?service=…&master=…#booking).
+    // Значение ставим только если такой пункт есть в списке — произвольный текст из адреса в форму не попадает.
+    const params = new URLSearchParams(location.search);
+    const preselect = (select: HTMLSelectElement, value: string | null) => {
+      if (value && [...select.options].some((o) => o.value === value)) select.value = value;
+    };
+    preselect(serviceSelect, params.get('service'));
+    preselect(masterSelect, params.get('master'));
+
+    // Шаг 3. Дата: с сегодня и на N дней вперёд (N — из настроек в CMS). Сервер перепроверит по времени Казахстана.
+    const daysAhead = Number(form.dataset.daysAhead) || 30;
+    const toISO = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const today = new Date();
+    dateInput.min = toISO(today);
+    dateInput.max = toISO(new Date(today.getTime() + daysAhead * 864e5));
+
+    // Шаг 4. Доступные слоты на выбранную дату: прошедшее время сегодня, выходные и праздники, часы этого дня,
+    // успеет ли услуга до закрытия, рабочие дни мастера. Те же правила проверит сервер — здесь только удобство.
+    type Rules = {
+      sched: { closedDates: string[]; week: ({ open: string; last: string; close: string | null } | null)[] };
+      services: { name: string; duration: number }[];
+      masters: { name: string; days: number[] }[];
+    };
+    const rules = JSON.parse(form.dataset.rules ?? '{}') as Rules;
+    const slotHint = document.getElementById('slot-hint');
+    const slotValues = [...timeSelect.options].map((o) => o.value).filter(Boolean);
+    const updateSlots = () => {
+      const date = dateInput.value;
+      const duration = rules.services.find((s) => s.name === serviceSelect.value)?.duration ?? 0;
+      const master = rules.masters.find((m) => m.name === masterSelect.value) ?? null;
+      const now = { date: toISO(new Date()), time: new Date().toTimeString().slice(0, 5) };
+      const states = date ? slotStates(rules.sched, slotValues, date, duration, master, now) : null;
+      let free = 0;
+      for (const o of timeSelect.options) {
+        if (!o.value) continue;
+        o.disabled = states ? !states.get(o.value) : false;
+        if (!o.disabled) free++;
+      }
+      if (timeSelect.selectedOptions[0]?.disabled) timeSelect.value = '';
+      // Почему нет времени — объясняем причиной первого слота дня (выходной, мастер не работает…).
+      let hint = '';
+      if (states && free === 0) {
+        const win = /^\d{4}-\d{2}-\d{2}$/.test(date) ? rules.sched.week[weekdayOf(date) - 1] : null;
+        hint = checkSlot(rules.sched, date, win?.open ?? slotValues[0], duration, master)
+          || 'На эту дату свободного времени для онлайн-записи нет — выберите другой день или позвоните нам.';
+      }
+      if (slotHint) slotHint.textContent = hint; // textContent — текст из правил, не HTML
+    };
+    dateInput.addEventListener('change', updateSlots);
+    serviceSelect.addEventListener('change', updateSlots);
+    masterSelect.addEventListener('change', updateSlots);
+
+    const setStatus = (text: string, ok: boolean) => {
+      statusEl.textContent = text; // только textContent — никакого innerHTML
+      statusEl.className = 'text-sm ' + (ok ? 'text-green-700' : 'text-red-700');
+    };
+
+    // Шаг 5. Turnstile: грузим лениво, при первом касании формы.
+    let widgetId: string | undefined;
+    let token = '';
+    const waiters: ((t: string) => void)[] = [];
+    let loading: Promise<void> | null = null;
+
+    const loadTurnstile = (): Promise<void> => {
+      if (loading) return loading;
+      loading = new Promise<void>((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = TURNSTILE_SRC;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => { loading = null; s.remove(); reject(new Error('turnstile-load')); };
+        document.head.appendChild(s);
+      }).then(() => {
+        const ts = (window as unknown as { turnstile: Turnstile }).turnstile;
+        widgetId = ts.render(slot, {
+          sitekey: slot.dataset.sitekey,
+          action: 'appointment',            // сервер сверит это значение
+          appearance: 'interaction-only',   // показывать виджет, только если нужна проверка
+          language: 'ru',
+          callback: (t: string) => { token = t; waiters.splice(0).forEach((w) => w(t)); },
+          'expired-callback': () => { token = ''; },
+          'error-callback': () => { token = ''; },
+        });
+      });
+      return loading;
+    };
+
+    const getToken = async (timeoutMs = 15_000): Promise<string> => {
+      await loadTurnstile();
+      if (token) return token;
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('turnstile-timeout')), timeoutMs);
+        waiters.push((t) => { clearTimeout(timer); resolve(t); });
+      });
+    };
+
+    // Токен одноразовый: после каждой отправки запрашиваем новый.
+    const resetToken = () => {
+      token = '';
+      const ts = (window as unknown as { turnstile?: Turnstile }).turnstile;
+      if (ts && widgetId !== undefined) ts.reset(widgetId);
+    };
+
+    form.addEventListener('focusin', () => { loadTurnstile().catch(() => {}); }, { once: true });
+    // Пришли по ссылке «Записаться» с выбранной услугой — начинаем грузить проверку сразу.
+    if (params.has('service') || params.has('master')) loadTurnstile().catch(() => {});
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Шаг 6. Встроенная HTML5-валидация: подсветит первое неверное поле.
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+
+      button.disabled = true; // защита от двойного клика
+      let lock = false;       // true — не разблокировать кнопку сразу (после успеха)
+      setStatus('Проверяем, что вы не робот…', true);
+
+      try {
+        const captcha = await getToken();
+        setStatus('Отправляем…', true);
+
+        // Шаг 7. Отправляем JSON. Сервер сам всё перепроверит.
+        const data = Object.fromEntries(new FormData(form).entries());
+        const res = await fetch('/api/appointment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...data, consent: data.consent === 'on', 'cf-turnstile-response': captcha }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok) {
+          setStatus('Спасибо! Администратор перезвонит, чтобы подтвердить время записи.', true);
+          form.reset();
+          updateSlots(); // дата сброшена — снова показываем все слоты
+          tsInput.value = String(Date.now());
+          lock = true;
+          setTimeout(() => { button.disabled = false; }, RESUBMIT_LOCK_MS);
+        } else if (res.status === 429) {
+          setStatus('Слишком много попыток. Попробуйте через минуту или позвоните нам.', false);
+        } else {
+          setStatus(typeof body.error === 'string' ? body.error : 'Не удалось отправить. Позвоните нам, пожалуйста.', false);
+        }
+      } catch (err) {
+        const msg = err instanceof Error && err.message.startsWith('turnstile')
+          ? 'Не удалось загрузить проверку. Обновите страницу или позвоните нам.'
+          : 'Нет связи с сервером. Проверьте интернет или позвоните нам.';
+        setStatus(msg, false);
+      } finally {
+        resetToken();
+        if (!lock) button.disabled = false;
+      }
+    });
+  }
+</script>

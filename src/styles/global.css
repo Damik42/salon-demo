@@ -1,0 +1,25 @@
+/* global.css — Tailwind 4: конфиг прямо в CSS через @theme */
+@import "tailwindcss";
+
+@theme {
+  /* Фирменные цвета салона. Для нового клиента меняем только этот блок.
+     Контраст белого текста на brand-600/700 ≥ 4.5:1 (WCAG AA) — кнопки и ссылки читаются на солнце. */
+  --color-brand-50: #fbf5f7;
+  --color-brand-100: #f3e1e7;
+  --color-brand-200: #e7c3cf;
+  --color-brand-500: #b0567a;
+  --color-brand-600: #8a3a5c;
+  --color-brand-700: #6e2c48;
+  --color-ink: #2a1d23;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Фокус видно при навигации с клавиатуры — требование доступности */
+:focus-visible { outline: 3px solid var(--color-brand-500); outline-offset: 2px; }
+
+/* Лайтбокс галереи (нативный <dialog>): затемнение фона */
+dialog::backdrop { background: rgb(20 10 15 / 0.85); }

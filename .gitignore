@@ -1,0 +1,12 @@
+# Сборка и зависимости
+dist/
+node_modules/
+.astro/
+.netlify/
+# Секреты: никогда не коммитим
+.env
+.env.*
+!.env.example
+# Системное
+.DS_Store
+Thumbs.db

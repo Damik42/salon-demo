@@ -1,0 +1,24 @@
+---
+// src/pages/gallery.astro — галерея работ по категориям. Данные из src/data/gallery.json.
+import Layout from '../layouts/Layout.astro';
+import GalleryGrid from '../components/GalleryGrid.astro';
+import gallery from '../data/gallery.json';
+
+// Группируем по категориям в порядке первого появления.
+const groups = [...new Set(gallery.items.map((w) => w.category || 'Другое'))].map((title) => ({
+  title,
+  items: gallery.items.filter((w) => (w.category || 'Другое') === title),
+}));
+---
+<Layout title="Наши работы" description="Фото работ мастеров салона: маникюр, педикюр, стрижки, окрашивание, брови и ресницы. Караганда.">
+  <section class="mx-auto max-w-6xl px-4 py-12">
+    <h1 class="font-display text-4xl font-bold text-brand-700">Наши работы</h1>
+    {groups.map((g) => (
+      <section class="pt-10">
+        <h2 class="font-display text-2xl font-bold">{g.title}</h2>
+        <div class="mt-4"><GalleryGrid items={g.items} /></div>
+      </section>
+    ))}
+    <p class="mt-10"><a href="/#booking" class="inline-block rounded-full bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">Записаться</a></p>
+  </section>
+</Layout>

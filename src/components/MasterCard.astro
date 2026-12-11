@@ -1,0 +1,31 @@
+---
+// src/components/MasterCard.astro — карточка мастера: фото (WebP/AVIF), имя, специализация, стаж, кнопка записи.
+import { Picture } from 'astro:assets';
+import { getUpload } from '../lib/images';
+import { bookHref } from '../lib/format';
+
+interface Props {
+  master: { name: string; role: string; experience?: string; about?: string; photo?: string };
+  showAbout?: boolean;
+}
+const { master, showAbout = false } = Astro.props;
+const photo = getUpload(master.photo);
+---
+<article class="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-brand-100">
+  {photo ? (
+    <Picture src={photo} alt={`${master.name}, ${master.role}`} widths={[320, 640]}
+      sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" formats={['avif', 'webp']}
+      class="aspect-[4/5] w-full object-cover" loading="lazy" />
+  ) : (
+    <div class="grid aspect-[4/5] place-items-center bg-brand-100 font-display text-5xl text-brand-700" aria-hidden="true">{master.name.slice(0, 1)}</div>
+  )}
+  <div class="flex flex-1 flex-col p-4">
+    <h3 class="font-display text-xl font-bold">{master.name}</h3>
+    <p class="text-sm text-brand-700">{master.role}</p>
+    {master.experience && <p class="mt-1 text-xs text-ink/60">Стаж: {master.experience}</p>}
+    {showAbout && master.about && <p class="mt-3 text-sm text-ink/80">{master.about}</p>}
+    <a href={bookHref({ master: master.name })} class="mt-auto inline-block pt-4 text-sm font-semibold text-brand-700 hover:underline">
+      Записаться к мастеру →
+    </a>
+  </div>
+</article>

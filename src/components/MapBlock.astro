@@ -1,0 +1,42 @@
+---
+// src/components/MapBlock.astro — карта.
+// Почему карта грузится по клику: iframe карты весит 1–2 МБ и роняет PageSpeed
+// на телефоне ниже 90. Пока посетитель не нажал кнопку, мы не тянем ничего чужого.
+// Ссылка на 2ГИС — основная (в Казахстане им пользуются чаще Google).
+import settings from '../data/settings.json';
+const q = `${settings.lat},${settings.lng}`;
+// Ссылку на 2ГИС вводит клиент в /admin/. CMS проверяет её шаблоном, но в репозиторий можно записать что угодно
+// в обход формы (например, с украденным паролем). Ссылка вида javascript:… в href = XSS на сайте.
+// Поэтому перепроверяем при сборке: только https://2gis.kz/…, иначе — поиск по городу.
+const link2gis = /^https:\/\/2gis\.kz\//.test(settings.link_2gis) ? settings.link_2gis : 'https://2gis.kz/karaganda';
+const googleEmbed = `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed`;
+---
+<div class="overflow-hidden rounded-2xl bg-white ring-1 ring-brand-100">
+  <div id="map-slot" class="relative grid aspect-[4/3] place-items-center bg-brand-100 sm:aspect-video" data-src={googleEmbed}>
+    <button id="map-load" type="button" class="rounded-full bg-white px-5 py-3 text-sm font-semibold shadow hover:bg-brand-50">
+      🗺️ Показать карту
+    </button>
+  </div>
+  <div class="flex flex-wrap gap-3 p-4 text-sm">
+    <a class="rounded-full bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700" href={link2gis} target="_blank" rel="noopener noreferrer">Открыть в 2ГИС</a>
+    <a class="rounded-full border border-brand-100 px-4 py-2 font-semibold hover:bg-brand-50" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`} target="_blank" rel="noopener noreferrer">Google Maps</a>
+  </div>
+</div>
+
+<script>
+  // Скрипт Astro собирает в отдельный .js-файл (не inline) — совместим со строгим CSP.
+  const slot = document.getElementById('map-slot');
+  const btn = document.getElementById('map-load');
+  btn?.addEventListener('click', () => {
+    if (!slot) return;
+    const iframe = document.createElement('iframe');
+    // src берём из data-атрибута, который мы сами сгенерировали при сборке (не ввод пользователя).
+    iframe.src = slot.dataset.src ?? '';
+    iframe.title = 'Карта: как нас найти';
+    iframe.loading = 'lazy';
+    // Google получает только домен сайта, без пути и параметров (как и все остальные внешние запросы).
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.className = 'absolute inset-0 h-full w-full border-0';
+    slot.replaceChildren(iframe);
+  });
+</script>

@@ -1,0 +1,30 @@
+{
+  "categories": [
+    {
+      "title": "Ногтевой сервис",
+      "items": [
+        { "name": "Маникюр с покрытием гель-лак", "description": "Комбинированный маникюр, выравнивание, покрытие", "duration": 120, "price": 8000, "price_from": false, "featured": true, "available": true },
+        { "name": "Маникюр без покрытия", "description": "Комбинированный или аппаратный", "duration": 60, "price": 4500, "price_from": false, "featured": false, "available": true },
+        { "name": "Педикюр с покрытием", "description": "Аппаратный педикюр стоп и пальцев, гель-лак", "duration": 120, "price": 11000, "price_from": false, "featured": true, "available": true },
+        { "name": "Снятие покрытия", "description": "Без последующего покрытия", "duration": 20, "price": 1500, "price_from": false, "featured": false, "available": true }
+      ]
+    },
+    {
+      "title": "Волосы",
+      "items": [
+        { "name": "Женская стрижка", "description": "Мытьё, стрижка, укладка", "duration": 60, "price": 7000, "price_from": true, "featured": true, "available": true },
+        { "name": "Мужская стрижка", "description": "Машинка и ножницы, мытьё", "duration": 45, "price": 4500, "price_from": false, "featured": false, "available": true },
+        { "name": "Окрашивание в один тон", "description": "Цена зависит от длины и густоты волос", "duration": 150, "price": 18000, "price_from": true, "featured": true, "available": true },
+        { "name": "Укладка", "description": "Локоны или гладкая укладка", "duration": 45, "price": 6000, "price_from": true, "featured": false, "available": true }
+      ]
+    },
+    {
+      "title": "Брови и ресницы",
+      "items": [
+        { "name": "Коррекция и окрашивание бровей", "description": "Форма, окрашивание краской или хной", "duration": 45, "price": 5000, "price_from": false, "featured": true, "available": true },
+        { "name": "Ламинирование ресниц", "description": "С окрашиванием и уходом", "duration": 75, "price": 9000, "price_from": false, "featured": true, "available": true },
+        { "name": "Наращивание ресниц (классика)", "description": "Одна ресница на одну натуральную", "duration": 120, "price": 10000, "price_from": false, "featured": false, "available": true }
+      ]
+    }
+  ]
+}

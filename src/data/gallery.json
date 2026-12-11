@@ -1,0 +1,12 @@
+{
+  "items": [
+    { "image": "/src/assets/uploads/work-1.jpg", "caption": "Маникюр, нюдовый гель-лак", "category": "Ногти" },
+    { "image": "/src/assets/uploads/work-2.jpg", "caption": "Окрашивание в один тон", "category": "Волосы" },
+    { "image": "/src/assets/uploads/work-3.jpg", "caption": "Ламинирование ресниц", "category": "Брови и ресницы" },
+    { "image": "/src/assets/uploads/work-4.jpg", "caption": "Педикюр с покрытием", "category": "Ногти" },
+    { "image": "/src/assets/uploads/work-5.jpg", "caption": "Мужская стрижка", "category": "Волосы" },
+    { "image": "/src/assets/uploads/work-6.jpg", "caption": "Коррекция и окрашивание бровей", "category": "Брови и ресницы" },
+    { "image": "/src/assets/uploads/work-7.jpg", "caption": "Френч", "category": "Ногти" },
+    { "image": "/src/assets/uploads/work-8.jpg", "caption": "Укладка, локоны", "category": "Волосы" }
+  ]
+}

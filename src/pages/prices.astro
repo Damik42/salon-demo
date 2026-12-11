@@ -1,0 +1,34 @@
+---
+// src/pages/prices.astro — полный прайс. Данные из src/data/prices.json, их правит клиент в /admin/.
+import Layout from '../layouts/Layout.astro';
+import ServiceList from '../components/ServiceList.astro';
+import prices from '../data/prices.json';
+
+// Скрываем услуги, у которых в CMS снята галочка «Доступна для записи», и пустые категории.
+const categories = prices.categories
+  .map((c) => ({ ...c, items: c.items.filter((i) => i.available !== false) }))
+  .filter((c) => c.items.length > 0);
+
+// id для якорей: порядковый номер надёжнее, чем транслит кириллицы.
+const anchor = (i: number) => `cat-${i + 1}`;
+---
+<Layout title="Услуги и цены" description="Прайс салона красоты в Караганде: маникюр, педикюр, стрижки, окрашивание, брови и ресницы. Цены в тенге, онлайн-запись.">
+  <section class="mx-auto max-w-4xl px-4 py-12">
+    <h1 class="font-display text-4xl font-bold text-brand-700">Услуги и цены</h1>
+    <!-- Быстрые ссылки по категориям, на телефоне листаются по горизонтали -->
+    <nav aria-label="Категории услуг" class="sticky top-[61px] z-30 -mx-4 mt-6 overflow-x-auto bg-brand-50/95 px-4 py-3 backdrop-blur">
+      <ul class="flex gap-2 whitespace-nowrap">
+        {categories.map((c, i) => (
+          <li><a href={`#${anchor(i)}`} class="block rounded-full bg-white px-4 py-2 text-sm font-medium ring-1 ring-brand-100 hover:bg-brand-100">{c.title}</a></li>
+        ))}
+      </ul>
+    </nav>
+    {categories.map((c, i) => (
+      <section id={anchor(i)} class="scroll-mt-36 pt-10">
+        <h2 class="font-display text-2xl font-bold">{c.title}</h2>
+        <div class="mt-4"><ServiceList items={c.items} /></div>
+      </section>
+    ))}
+    <p class="mt-10 text-sm text-ink/70">Цены указаны в тенге. «от» — итог зависит от длины волос или сложности работы, мастер назовёт его до начала процедуры.</p>
+  </section>
+</Layout>

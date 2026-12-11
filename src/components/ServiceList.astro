@@ -1,0 +1,27 @@
+---
+// src/components/ServiceList.astro — строки прайса: название, описание, длительность, цена, кнопка «Записаться».
+// Кнопка ведёт на форму с уже выбранной услугой (/?service=…#booking) — клиенту меньше кликов.
+import { formatPrice, formatDuration, bookHref } from '../lib/format';
+
+interface Props {
+  items: { name: string; description?: string; duration?: number; price: number; price_from?: boolean }[];
+}
+const { items } = Astro.props;
+---
+<ul class="divide-y divide-brand-100 overflow-hidden rounded-2xl bg-white ring-1 ring-brand-100">
+  {items.map((s) => (
+    <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div class="min-w-0">
+        <h3 class="font-semibold">{s.name}</h3>
+        {s.description && <p class="mt-0.5 text-sm text-ink/70">{s.description}</p>}
+        {s.duration ? <p class="mt-1 text-xs text-ink/60">⏱ {formatDuration(s.duration)}</p> : null}
+      </div>
+      <div class="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+        <span class="font-semibold text-brand-700">{formatPrice(s.price, s.price_from)}</span>
+        <a href={bookHref({ service: s.name })} class="rounded-full border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-600 hover:text-white">
+          Записаться<span class="sr-only">: {s.name}</span>
+        </a>
+      </div>
+    </li>
+  ))}
+</ul>

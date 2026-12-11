@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  public/admin/index.html — панель управления Decap CMS (адрес: https://сайт/admin/).
+  Скрипты подключены с unpkg с ТОЧНОЙ версией и integrity (SRI):
+  если файл на CDN подменят, браузер откажется его выполнять.
+  Обновление версии = поменять номер и пересчитать хеш (команда в README).
+-->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Управление сайтом</title>
+    <!-- Виджет входа Netlify Identity (логин клиента по e-mail и паролю) -->
+    <script src="https://unpkg.com/netlify-identity-widget@1.9.2/build/netlify-identity-widget.js"
+      integrity="sha384-dy2tW8xkhLIj8lZR42MCwZhhDb2cCewZiw0uA65CMpdHiJzL+iubx7HzHcCXU2rW"
+      crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <script src="https://unpkg.com/decap-cms@3.19.0/dist/decap-cms.js"
+      integrity="sha384-MAdObDadoqoePDQvPhzv1agDE3KloGTIeks4xnidQUtcLLejonvqG0S6cAMuNa2D"
+      crossorigin="anonymous"></script>
+  </body>
+</html>
