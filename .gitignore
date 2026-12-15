@@ -10,3 +10,4 @@ node_modules/
 # Системное
 .DS_Store
 Thumbs.db
+.claude/
